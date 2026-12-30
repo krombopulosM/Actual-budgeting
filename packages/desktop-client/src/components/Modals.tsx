@@ -76,6 +76,7 @@ import { PayeeAutocompleteModal } from './modals/PayeeAutocompleteModal';
 import { PluggyAiInitialiseModal } from './modals/PluggyAiInitialiseModal';
 import { ScheduledTransactionMenuModal } from './modals/ScheduledTransactionMenuModal';
 import { SelectLinkedAccountsModal } from './modals/SelectLinkedAccountsModal';
+import { SetSpendingFlagModal } from './modals/SetSpendingFlagModal';
 import { SimpleFinInitialiseModal } from './modals/SimpleFinInitialiseModal';
 import { StorageMigrationFailedModal } from './modals/StorageMigrationFailedModal';
 import { TagColorModal } from './modals/TagColorModal';
@@ -379,6 +380,9 @@ export function Modals() {
 
         case 'scheduled-transaction-menu':
           return <ScheduledTransactionMenuModal key={key} {...modal.options} />;
+
+        case 'set-spending-flag':
+          return <SetSpendingFlagModal key={key} {...modal.options} />;
 
         case 'budget-page-menu':
           return <BudgetPageMenuModal key={key} {...modal.options} />;

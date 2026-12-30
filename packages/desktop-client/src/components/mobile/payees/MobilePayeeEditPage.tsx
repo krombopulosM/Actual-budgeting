@@ -10,6 +10,7 @@ import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import type { PayeeEntity } from '@actual-app/core/types/models';
 
+import { PayeeSpendingFlagRule } from '#components/flags/PayeeSpendingFlagRule';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { InputField } from '#components/mobile/MobileForms';
 import { MobilePageHeader, Page } from '#components/Page';
@@ -156,6 +157,12 @@ export function MobilePayeeEditPage() {
           value={editedPayeeName}
           onChangeValue={setEditedPayeeName}
         />
+        {payee && !payee.transfer_acct && (
+          <PayeeSpendingFlagRule
+            payeeId={payee.id}
+            style={{ margin: `10px ${styles.mobileEditingPadding}px 0` }}
+          />
+        )}
       </View>
     </Page>
   );

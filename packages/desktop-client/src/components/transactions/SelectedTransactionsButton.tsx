@@ -16,6 +16,8 @@ import type { TransactionEntity } from '@actual-app/core/types/models';
 import { SelectedItemsButton } from '#components/table';
 import { useSchedules } from '#hooks/useSchedules';
 import { useSelectedItems } from '#hooks/useSelected';
+import { useSpendingFlagActions } from '#hooks/useSpendingFlagActions';
+import { useSpendingFlags } from '#hooks/useSpendingFlags';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
@@ -71,6 +73,8 @@ export function SelectedTransactionsButton({
   const dispatch = useDispatch();
   const selectedItems = useSelectedItems();
   const selectedIds = useMemo(() => [...selectedItems], [selectedItems]);
+  const { isEnabled: isSpendingFlagsEnabled } = useSpendingFlags();
+  const { pickFlag, setTransactionsFlag } = useSpendingFlagActions();
 
   const scheduleIds = useMemo(() => {
     return selectedIds
@@ -407,6 +411,9 @@ export function SelectedTransactionsButton({
               { name: 'category', text: t('Category'), key: 'C' } as const,
               { name: 'amount', text: t('Amount'), key: 'M' } as const,
               { name: 'cleared', text: t('Cleared'), key: 'L' } as const,
+              ...(isSpendingFlagsEnabled
+                ? [{ name: 'flag', text: t('Flag') } as const]
+                : []),
             ]),
       ]}
       onSelect={name => {
@@ -452,6 +459,11 @@ export function SelectedTransactionsButton({
             break;
           case 'set-transfer':
             onSetTransfer(selectedIds);
+            break;
+          case 'flag':
+            pickFlag({
+              onSelect: tag => void setTransactionsFlag(selectedIds, tag),
+            });
             break;
           default:
             // @ts-expect-error fix me

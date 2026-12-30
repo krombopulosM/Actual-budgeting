@@ -17,6 +17,7 @@ import { Text } from '@actual-app/components/text';
 import { TextOneLine } from '@actual-app/components/text-one-line';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
+import { removeSpendingFlag } from '@actual-app/core/shared/spending-flags';
 import { isPreviewId } from '@actual-app/core/shared/transactions';
 import { integerToCurrency } from '@actual-app/core/shared/util';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
@@ -32,11 +33,15 @@ import {
 
 import { makeAmountFullStyle } from '#components/budget/util';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { SpendingFlagChip } from '#components/flags/SpendingFlagChip';
+import { MIN_TAP_TARGET } from '#components/mobile/utils';
 import { useAccount } from '#hooks/useAccount';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useCategories } from '#hooks/useCategories';
 import { useDisplayPayee } from '#hooks/useDisplayPayee';
 import { usePayee } from '#hooks/usePayee';
+import { useSpendingFlagActions } from '#hooks/useSpendingFlagActions';
+import { useSpendingFlags } from '#hooks/useSpendingFlags';
 import { NotesTagFormatter } from '#notes/NotesTagFormatter';
 import { useSelector } from '#redux';
 
@@ -101,6 +106,11 @@ export function TransactionListItem({
     state => state.transactions.newTransactions,
   );
 
+  const { isEnabled: isSpendingFlagsEnabled, flags: spendingFlags } =
+    useSpendingFlags();
+  const { setTransactionsFlag } = useSpendingFlagActions();
+  const showSpendingFlag = isSpendingFlagsEnabled && !isPreview;
+
   const { longPressProps } = useLongPress({
     accessibilityDescription: 'Long press to select multiple transactions',
     onLongPress: () => {
@@ -138,7 +148,10 @@ export function TransactionListItem({
   const schedule = scheduleId
     ? schedules.find(s => s.id === scheduleId)
     : undefined;
-  const displayedNotes = notes || (isPreview ? schedule?.name : undefined);
+  // The spending flag has its own chip, so it's left out of the notes line
+  const displayedNotes =
+    (showSpendingFlag ? removeSpendingFlag(notes, spendingFlags) : notes) ||
+    (isPreview ? schedule?.name : undefined);
 
   const previewStatus = forceUpcoming ? 'upcoming' : categoryId;
 
@@ -341,6 +354,17 @@ export function TransactionListItem({
           </View>
         </Button>
       </PressResponder>
+      {showSpendingFlag && (
+        <SpendingFlagChip
+          notes={notes}
+          onChange={tag => void setTransactionsFlag([id], tag)}
+          style={{
+            minWidth: MIN_TAP_TARGET,
+            height: '100%',
+            borderRadius: 0,
+          }}
+        />
+      )}
       {isReconciling &&
         !isPreview &&
         (isChild ? (

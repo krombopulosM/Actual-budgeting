@@ -114,6 +114,7 @@ entrypoint, port (5006), `/data` volume and environment variables.
 | Simplified mobile tab bar | `mobileTabBar`            | 1     |
 | Quick add                 | `quickAddTransaction`     | 1     |
 | Swipe actions on mobile   | `transactionSwipeActions` | 1     |
+| Spending flags            | `spendingFlags`           | 2     |
 
 ### Stage 1: statement import and mobile clean-up
 
@@ -147,11 +148,41 @@ recent transaction, and the account it saves into is remembered in the
 `quickAddAccount` synced preference. Transaction rows can be swiped right
 to set the category and left to reveal Delete.
 
+### Stage 2: spending flags
+
+A flag is one hashtag in the transaction's notes (`#essential`, `#luxury`,
+`#unnecessary`, or a custom one). A transaction has at most one: setting a
+flag replaces the old flag tag and leaves the rest of the notes alone. In a
+build without this feature the flags are ordinary note tags.
+
+- **Logic:** `loot-core/src/shared/spending-flags.ts` (pure, unit-tested):
+  reading, setting and clearing the flag in notes, the flag definitions, and
+  the rule template.
+- **Definitions** (name, tag, colour, order) are JSON in the `spendingFlags`
+  synced preference; unset means the three defaults. They are edited under
+  Settings → Experimental → Spending flags.
+- **Chip:** `components/flags/SpendingFlagChip.tsx`, shown on desktop rows
+  (in the notes cell) and mobile rows. Pressing it opens the picker
+  (`modals/SetSpendingFlagModal.tsx`). The flag's tag is left out of the
+  displayed note because the chip shows it; editing the note shows the tag.
+- **Bulk:** "Flag" in the selected-transactions menu (desktop) and the Edit
+  menu of the mobile selection bar. Swipe left on mobile also offers Flag.
+  Quick add carries over the flag of the store's most recent transaction.
+- **Rules:** "Always flag as…" (payee context menu on desktop, payee edit
+  page on mobile) creates, updates or removes an ordinary rule: payee is X →
+  set notes from a template that swaps any flag tag for the chosen one. It
+  uses only the rule operations and template helpers upstream already has,
+  so the standard app runs the same rule. The template lists the flag tags
+  known when the rule was made; re-pick the flag on a store after adding a
+  custom flag if that store's notes could already carry the new one.
+- Unflagged transactions are reported as "Unflagged" (`UNFLAGGED_LABEL`);
+  nothing guesses a flag.
+
 ### Edits to upstream files
 
 | File                                                                                       | Change                                                                                                       |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `loot-core/src/types/prefs.ts`                                                             | New feature-flag names and the `quickAddAccount` preference key                                              |
+| `loot-core/src/types/prefs.ts`                                                             | New feature-flag names and the `quickAddAccount` and `spendingFlags` preference keys                         |
 | `loot-core/src/server/transactions/import/parse-file.ts`                                   | Opt-in bank-statement detection for `.csv`, and `.pdf` text handling                                         |
 | `loot-core/src/server/transactions/app.ts`                                                 | `transactions-read-file` handler, so the client can read an uploaded PDF                                     |
 | `loot-core/package.json`                                                                   | Export of the fixture module                                                                                 |
@@ -168,6 +199,12 @@ to set the category and left to reveal Delete.
 | `desktop-client/src/components/mobile/utils.ts`                                            | `MIN_TAP_TARGET` constant                                                                                    |
 
 With every flag switched off, these screens behave as in stock Actual.
+| `desktop-client/src/modals/modalsSlice.ts`, `components/Modals.tsx` | Registers the `set-spending-flag` modal |
+| `desktop-client/src/components/transactions/TransactionsTable.tsx` | Notes cell shows the flag chip and hides the flag's tag from the displayed note |
+| `desktop-client/src/components/transactions/SelectedTransactionsButton.tsx` | "Flag" item in the bulk edit menu |
+| `desktop-client/src/components/mobile/transactions/TransactionListItem.tsx` | Flag chip beside the row; flag tag hidden from the notes line |
+| `desktop-client/src/components/payees/PayeeTableRow.tsx` | "Always flag as…" context-menu item |
+| `desktop-client/src/components/mobile/payees/MobilePayeeEditPage.tsx` | "Always flag this store as…" row |
 
 ## Updating to a new upstream release
 

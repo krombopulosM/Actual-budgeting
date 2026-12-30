@@ -10,6 +10,7 @@ import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import { currentDay } from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
+import { getSpendingFlag } from '@actual-app/core/shared/spending-flags';
 import type {
   CategoryEntity,
   PayeeEntity,
@@ -19,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { v4 as uuidv4 } from 'uuid';
 
 import { FinancialText } from '#components/FinancialText';
+import { SpendingFlagChip } from '#components/flags/SpendingFlagChip';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { MIN_TAP_TARGET } from '#components/mobile/utils';
 import { MobilePageHeader, Page } from '#components/Page';
@@ -28,6 +30,7 @@ import { useCommonPayees } from '#hooks/useCommonPayees';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
 import { usePoundFormat } from '#hooks/usePoundFormat';
+import { useSpendingFlags } from '#hooks/useSpendingFlags';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { pushModal } from '#modals/modalsSlice';
 import { addNotification } from '#notifications/notificationsSlice';
@@ -62,6 +65,9 @@ export function QuickAddTransaction() {
   const [categoryId, setCategoryId] = useState<CategoryEntity['id'] | null>(
     null,
   );
+  const { isEnabled: isSpendingFlagsEnabled, flags: spendingFlags } =
+    useSpendingFlags();
+  const [flagTag, setFlagTag] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const openAccounts = accounts.filter(account => !account.closed);
@@ -100,6 +106,21 @@ export function QuickAddTransaction() {
     const latest: Pick<TransactionEntity, 'category'> | undefined = data[0];
     if (latest?.category) {
       setCategoryId(latest.category);
+    }
+
+    // ...and its flag
+    if (isSpendingFlagsEnabled) {
+      const { data: latestNotes } = await aqlQuery(
+        q('transactions')
+          .filter({ payee: selected.id })
+          .orderBy({ date: 'desc' })
+          .limit(1)
+          .select(['notes']),
+      );
+      const latestFlag = getSpendingFlag(latestNotes[0]?.notes, spendingFlags);
+      if (latestFlag) {
+        setFlagTag(latestFlag.tag);
+      }
     }
   };
 
@@ -164,6 +185,7 @@ export function QuickAddTransaction() {
       amount: isIncome ? integerAmount : -integerAmount,
       payee: payeeId,
       category: categoryId ?? undefined,
+      notes: isSpendingFlagsEnabled && flagTag ? `#${flagTag}` : undefined,
       cleared: false,
     };
 
@@ -289,21 +311,34 @@ export function QuickAddTransaction() {
               ))}
             </View>
           )}
-          <Button
-            variant="bare"
-            style={{
-              minHeight: MIN_TAP_TARGET,
-              justifyContent: 'flex-start',
-              color: category ? theme.pageText : theme.pageTextSubdued,
-            }}
-            onPress={onSelectCategory}
-          >
-            {category ? (
-              <Trans>Category: {{ category: category.name }}</Trans>
-            ) : (
-              <Trans>No category</Trans>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Button
+              variant="bare"
+              style={{
+                flex: 1,
+                minHeight: MIN_TAP_TARGET,
+                justifyContent: 'flex-start',
+                color: category ? theme.pageText : theme.pageTextSubdued,
+              }}
+              onPress={onSelectCategory}
+            >
+              {category ? (
+                <Trans>Category: {{ category: category.name }}</Trans>
+              ) : (
+                <Trans>No category</Trans>
+              )}
+            </Button>
+            {isSpendingFlagsEnabled && (
+              <SpendingFlagChip
+                notes={flagTag ? `#${flagTag}` : null}
+                onChange={setFlagTag}
+                style={{
+                  minWidth: MIN_TAP_TARGET,
+                  minHeight: MIN_TAP_TARGET,
+                }}
+              />
             )}
-          </Button>
+          </View>
         </View>
 
         <View style={{ flex: 1 }} />

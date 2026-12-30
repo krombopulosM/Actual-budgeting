@@ -580,6 +580,13 @@ export type Modal =
       };
     }
   | {
+      name: 'set-spending-flag';
+      options: {
+        currentTag?: string | null;
+        onSelect: (tag: string | null) => void;
+      };
+    }
+  | {
       name: 'budget-page-menu';
       options: {
         onAddCategoryGroup: () => void;

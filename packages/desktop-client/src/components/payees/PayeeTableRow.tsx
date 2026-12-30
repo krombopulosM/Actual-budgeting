@@ -22,6 +22,11 @@ import {
 } from '#components/table';
 import { useContextMenu } from '#hooks/useContextMenu';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
+import {
+  getPayeeFlagRuleTag,
+  useSpendingFlagActions,
+} from '#hooks/useSpendingFlagActions';
+import { useSpendingFlags } from '#hooks/useSpendingFlags';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
 import { PayeeRuleCountLabel } from './PayeeRuleCountLabel';
@@ -121,6 +126,8 @@ export const PayeeTableRow = memo(
     const isLearnCategoriesEnabled = String(learnCategories) === 'true';
 
     const { t } = useTranslation();
+    const { isEnabled: isSpendingFlagsEnabled } = useSpendingFlags();
+    const { pickFlag, setPayeeFlagRule } = useSpendingFlagActions();
 
     const triggerRef = useRef(null);
     useContextMenu({
@@ -152,6 +159,19 @@ export const PayeeTableRow = memo(
           text: t('Create rule'),
           onClick: () => onCreateRule(id),
           hidden: selectedIds.length !== 1,
+        },
+        {
+          name: 'always-flag',
+          text: t('Always flag as…'),
+          onClick: async () =>
+            pickFlag({
+              currentTag: await getPayeeFlagRuleTag(id),
+              onSelect: tag => void setPayeeFlagRule(id, tag),
+            }),
+          hidden:
+            !isSpendingFlagsEnabled ||
+            selectedIds.length !== 1 ||
+            payee.transfer_acct != null,
         },
         {
           name: 'learn',

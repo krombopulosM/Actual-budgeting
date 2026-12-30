@@ -48,6 +48,8 @@ import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
 import { useScrollListener } from '#hooks/useScrollListener';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
+import { useSpendingFlagActions } from '#hooks/useSpendingFlagActions';
+import { useSpendingFlags } from '#hooks/useSpendingFlags';
 import { useTransactionBatchActions } from '#hooks/useTransactionBatchActions';
 import { useUndo } from '#hooks/useUndo';
 import { setNotificationInset } from '#notifications/notificationsSlice';
@@ -369,6 +371,8 @@ function SelectedTransactionsFloatingActionBar({
     onSetTransfer,
     onMerge,
   } = useTransactionBatchActions();
+  const { isEnabled: isSpendingFlagsEnabled } = useSpendingFlags();
+  const { pickFlag, setTransactionsFlag } = useSpendingFlagActions();
 
   const navigate = useNavigate();
   const { data: accounts = [] } = useAccounts();
@@ -519,6 +523,14 @@ function SelectedTransactionsFloatingActionBar({
               getItemStyle={getMenuItemStyle}
               style={{ backgroundColor: theme.floatingActionBarBackground }}
               onMenuSelect={name => {
+                if (name === 'flag') {
+                  pickFlag({
+                    onSelect: tag =>
+                      void setTransactionsFlag(selectedTransactionsArray, tag),
+                  });
+                  setIsEditMenuOpen(false);
+                  return;
+                }
                 void onBatchEdit?.({
                   name,
                   ids: selectedTransactionsArray,
@@ -604,6 +616,9 @@ function SelectedTransactionsFloatingActionBar({
                   name: 'cleared',
                   text: t('Cleared'),
                 },
+                ...(isSpendingFlagsEnabled
+                  ? [{ name: 'flag' as const, text: t('Flag') }]
+                  : []),
               ]}
             />
           </Popover>

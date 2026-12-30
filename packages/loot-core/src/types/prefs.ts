@@ -15,7 +15,8 @@ export type FeatureFlag =
   | 'mobileImport'
   | 'mobileTabBar'
   | 'quickAddTransaction'
-  | 'transactionSwipeActions';
+  | 'transactionSwipeActions'
+  | 'spendingFlags';
 
 /**
  * Cross-device preferences. These sync across devices when they are changed.
@@ -75,7 +76,8 @@ export type SyncedPrefs = Partial<
     | `flags.${FeatureFlag}`
     | `learn-categories`
     | `show-hidden-tags`
-    | 'quickAddAccount',
+    | 'quickAddAccount'
+    | 'spendingFlags',
     string
   >
 >;

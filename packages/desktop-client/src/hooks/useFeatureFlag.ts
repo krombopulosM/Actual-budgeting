@@ -20,6 +20,7 @@ const DEFAULT_FEATURE_FLAG_STATE: Record<FeatureFlag, boolean> = {
   mobileTabBar: true,
   quickAddTransaction: true,
   transactionSwipeActions: true,
+  spendingFlags: true,
 };
 
 export function useFeatureFlag(name: FeatureFlag): boolean {

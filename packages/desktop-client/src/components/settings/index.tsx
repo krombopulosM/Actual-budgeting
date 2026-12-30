@@ -47,6 +47,7 @@ import { SettingsNav } from './SettingsNav';
 import { SettingsPageTitle } from './SettingsPageTitle';
 import { SettingsRow } from './SettingsRow';
 import { SidebarSettings } from './SidebarSettings';
+import { SpendingFlagsSettings } from './SpendingFlagsSettings';
 import { ThemeSettings } from './Themes';
 
 function About() {
@@ -329,6 +330,7 @@ export function ExperimentalSettings() {
   return (
     <SettingsSections title={t('Experimental')}>
       <AdditionalFeatures />
+      <SpendingFlagsSettings />
       <ExperimentalFeatures />
     </SettingsSections>
   );

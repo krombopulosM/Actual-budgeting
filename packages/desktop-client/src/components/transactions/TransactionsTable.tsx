@@ -53,6 +53,11 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 import { DEFAULT_UPCOMING_SCHEDULE_DAYS } from '@actual-app/core/shared/schedules';
 import {
+  getSpendingFlag,
+  removeSpendingFlag,
+  setSpendingFlag,
+} from '@actual-app/core/shared/spending-flags';
+import {
   addSplitTransaction,
   deleteTransaction,
   groupTransaction,
@@ -88,6 +93,7 @@ import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocompl
 import { PayeeAutocomplete } from '#components/autocomplete/PayeeAutocomplete';
 import { TagAutocomplete } from '#components/autocomplete/TagAutocomplete';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { SpendingFlagChip } from '#components/flags/SpendingFlagChip';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
@@ -132,6 +138,7 @@ import { useProperFocus } from '#hooks/useProperFocus';
 import { useResizeObserver } from '#hooks/useResizeObserver';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { SheetNameProvider } from '#hooks/useSheetName';
+import { useSpendingFlags } from '#hooks/useSpendingFlags';
 import { useSplitsExpanded } from '#hooks/useSplitsExpanded';
 import type { SplitsExpandedContextValue } from '#hooks/useSplitsExpanded';
 import { useSyncedPref } from '#hooks/useSyncedPref';
@@ -2329,10 +2336,29 @@ function NotesCell({
     }
   }
 
-  const displayedNote = note || scheduleNote || '';
+  // The spending flag is one of the note's tags. It gets its own chip, so
+  // it's left out of the displayed note and put back when the note changes.
+  const { isEnabled: isSpendingFlagsEnabled, flags: spendingFlags } =
+    useSpendingFlags();
+  const showSpendingFlag = isSpendingFlagsEnabled && !isReadOnly;
+  const spendingFlag = showSpendingFlag
+    ? getSpendingFlag(note, spendingFlags)
+    : null;
+  const displayedNote =
+    (spendingFlag ? removeSpendingFlag(note, spendingFlags) : note) ||
+    scheduleNote ||
+    '';
   // Tags can only be removed from the transaction's own note (not the
   // schedule name shown as a fallback), and only where the cell is editable.
-  const onNotesChange = !isReadOnly && note ? onUpdate : undefined;
+  const onNotesChange =
+    !isReadOnly && note
+      ? (value: string) =>
+          onUpdate(
+            spendingFlag
+              ? (setSpendingFlag(value, spendingFlag.tag, spendingFlags) ?? '')
+              : value,
+          )
+      : undefined;
 
   useLayoutEffect(() => {
     checkTruncated();
@@ -2356,26 +2382,47 @@ function NotesCell({
       onExpose={onExpose}
       onKeyDown={onKeyDown}
       onBlur={() => onUpdateNote(inputValue)}
-      unexposedContent={props => (
-        <Tooltip
-          content={
-            <View style={{ padding: 10, maxWidth: 400 }}>
-              <Text style={{ whiteSpace: 'pre-wrap' }}>
-                <NotesTagFormatter
-                  notes={displayedNote}
-                  onNotesTagClick={onClickTag}
-                  onNotesChange={onNotesChange}
-                />
-              </Text>
+      unexposedContent={props => {
+        const content = (
+          <Tooltip
+            content={
+              <View style={{ padding: 10, maxWidth: 400 }}>
+                <Text style={{ whiteSpace: 'pre-wrap' }}>
+                  <NotesTagFormatter
+                    notes={displayedNote}
+                    onNotesTagClick={onClickTag}
+                    onNotesChange={onNotesChange}
+                  />
+                </Text>
+              </View>
+            }
+            style={{ ...styles.tooltip }}
+            placement="bottom start"
+            triggerProps={{ delay: 500, isDisabled: !isTruncated }}
+          >
+            <UnexposedCellContent {...props} ref={setTextRef} />
+          </Tooltip>
+        );
+        if (!showSpendingFlag) {
+          return content;
+        }
+        return (
+          <>
+            <View style={{ flex: 1, minWidth: 0 }}>{content}</View>
+            <View
+              onMouseDown={e => e.stopPropagation()}
+              onClick={e => e.stopPropagation()}
+            >
+              <SpendingFlagChip
+                notes={note}
+                onChange={tag =>
+                  onUpdate(setSpendingFlag(note, tag, spendingFlags) ?? '')
+                }
+              />
             </View>
-          }
-          style={{ ...styles.tooltip }}
-          placement="bottom start"
-          triggerProps={{ delay: 500, isDisabled: !isTruncated }}
-        >
-          <UnexposedCellContent {...props} ref={setTextRef} />
-        </Tooltip>
-      )}
+          </>
+        );
+      }}
     >
       {({ inputStyle, onKeyDown, onBlur }) => (
         <TagAutocomplete

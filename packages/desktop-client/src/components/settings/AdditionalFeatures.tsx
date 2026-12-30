@@ -95,11 +95,23 @@ export function AdditionalFeatures() {
         flag="transactionSwipeActions"
         description={
           <Trans>
-            Swipe a transaction right to categorise it, or left to delete it.
+            Swipe a transaction right to categorise it, or left to flag or
+            delete it.
           </Trans>
         }
       >
         <Trans>Swipe actions on mobile transactions</Trans>
+      </AdditionalFeatureToggle>
+      <AdditionalFeatureToggle
+        flag="spendingFlags"
+        description={
+          <Trans>
+            Mark transactions as Essential, Luxury, Unnecessary or a flag of
+            your own. Flags are saved as a tag in the transaction's notes.
+          </Trans>
+        }
+      >
+        <Trans>Spending flags</Trans>
       </AdditionalFeatureToggle>
     </SettingsGroup>
   );
