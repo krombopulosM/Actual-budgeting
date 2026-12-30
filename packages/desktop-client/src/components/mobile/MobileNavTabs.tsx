@@ -49,6 +49,7 @@ export function MobileNavTabs() {
   const dispatch = useDispatch();
   const isTabBarEnabled = useFeatureFlag('mobileTabBar');
   const isQuickAddEnabled = useFeatureFlag('quickAddTransaction');
+  const isInsightsEnabled = useFeatureFlag('insightsDashboard');
   const columnCount = isTabBarEnabled ? TAB_BAR_COLUMN_COUNT : COLUMN_COUNT;
   const [navbarState, setNavbarState] = useState<'default' | 'open' | 'hidden'>(
     'default',
@@ -137,7 +138,7 @@ export function MobileNavTabs() {
   const tabBarTabs = [
     {
       name: t('Home'),
-      path: '/reports',
+      path: isInsightsEnabled ? '/insights' : '/reports',
       style: navTabStyle,
       Icon: SvgHome,
     },

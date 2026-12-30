@@ -30,6 +30,7 @@ import { ContextMenu } from './ContextMenu';
 import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
+import { InsightsRoutes } from './insights/InsightsRoutes';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileNavTabs, MobileTabBarNavTabs } from './mobile/MobileNavTabs';
 import { QuickAddTransaction } from './mobile/transactions/QuickAddTransaction';
@@ -279,6 +280,18 @@ export function FinancesApp() {
                     <Route path="/" element={<StartPageRedirect />} />
 
                     <Route path="/reports/*" element={<Reports />} />
+
+                    <Route
+                      path="/insights/*"
+                      element={
+                        <ErrorBoundary
+                          FallbackComponent={FeatureErrorFallback}
+                          resetKeys={[location.pathname]}
+                        >
+                          <InsightsRoutes />
+                        </ErrorBoundary>
+                      }
+                    />
 
                     <Route
                       path="/budget"
@@ -623,6 +636,7 @@ export function FinancesApp() {
                     element={<MobileTabBarNavTabs />}
                   />
                   <Route path="/payees" element={<MobileTabBarNavTabs />} />
+                  <Route path="/insights" element={<MobileTabBarNavTabs />} />
                   <Route path="*" element={null} />
                 </Routes>
               </MobilePageHeaderProvider>

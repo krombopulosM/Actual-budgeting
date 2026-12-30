@@ -115,6 +115,8 @@ entrypoint, port (5006), `/data` volume and environment variables.
 | Quick add                 | `quickAddTransaction`     | 1     |
 | Swipe actions on mobile   | `transactionSwipeActions` | 1     |
 | Spending flags            | `spendingFlags`           | 2     |
+| Insights dashboard        | `insightsDashboard`       | 3     |
+| Wasted spending report    | `wastedSpendingReport`    | 3     |
 
 ### Stage 1: statement import and mobile clean-up
 
@@ -178,6 +180,32 @@ build without this feature the flags are ordinary note tags.
 - Unflagged transactions are reported as "Unflagged" (`UNFLAGGED_LABEL`);
   nothing guesses a flag.
 
+### Stage 3: insights dashboard and wasted-spending report
+
+- **Metric definitions:** `loot-core/src/shared/insights.ts` (pure,
+  unit-tested). Every screen takes Spent, Earned, Saved, Wasted, Luxury
+  share, the breakdowns, the rankings, the what-if and the cap progress from
+  it. Spending is on-budget, not a transfer or starting balance, and either
+  in an expense category (refunds reduce the category) or uncategorised money
+  out. Income is anything in an income-group category. Starting balances are
+  left out of both.
+- **Check against the budget page:** `packages/api/insights.test.ts` loads
+  the fixture budget and, for each month, compares Spent, every category
+  total and income with what Actual's own budget month reports.
+- **Dashboard:** `components/insights/Insights.tsx` at `/insights` — the
+  Home tab on mobile and an _Insights_ sidebar entry on desktop. Period
+  selector (this month, 3, 6, 12 months, custom), five figures with their
+  change from the previous period, and six Recharts/CSS charts. Selecting a
+  category lists its transactions. The monthly charts always show at least
+  six months.
+- **Wasted spending:** `components/insights/WastedSpending.tsx` at
+  `/insights/wasted`. Totals for `#unnecessary` and `#luxury` over 1/3/6/12
+  months with trends, top 10 stores and categories by total or count, a
+  "cut by 50%" what-if per store, and monthly caps per flag stored as JSON
+  in the `spendingFlagCaps` synced preference.
+- The data comes from one live AQL query (`useInsightsData.ts`); nothing new
+  is stored apart from the caps preference.
+
 ### Edits to upstream files
 
 | File                                                                                       | Change                                                                                                       |
@@ -190,7 +218,7 @@ build without this feature the flags are ordinary note tags.
 | `desktop-client/index.html`                                                                | Home-screen meta tags (`apple-mobile-web-app-*`, `mobile-web-app-capable`)                                   |
 | `desktop-client/src/hooks/useFeatureFlag.ts`                                               | Defaults for the new flags (on)                                                                              |
 | `desktop-client/src/components/settings/index.tsx`                                         | Registers the _Additional features_ settings group                                                           |
-| `desktop-client/src/components/FinancesApp.tsx`                                            | Quick add route; tab bar on the Spending and Stores pages                                                    |
+| `desktop-client/src/components/FinancesApp.tsx`                                            | Quick add and insights routes; tab bar on the extra tab pages                                                |
 | `desktop-client/src/components/accounts/Account.tsx`                                       | `pdf` added to the import file picker                                                                        |
 | `desktop-client/src/components/modals/AccountMenuModal.tsx`                                | _Import transactions_ row on mobile                                                                          |
 | `desktop-client/src/components/modals/ImportTransactionsModal/ImportTransactionsModal.tsx` | Converted statements treated as pre-parsed (like OFX); full-screen layout and preview list on narrow screens |
@@ -205,6 +233,7 @@ With every flag switched off, these screens behave as in stock Actual.
 | `desktop-client/src/components/mobile/transactions/TransactionListItem.tsx` | Flag chip beside the row; flag tag hidden from the notes line |
 | `desktop-client/src/components/payees/PayeeTableRow.tsx` | "Always flag as…" context-menu item |
 | `desktop-client/src/components/mobile/payees/MobilePayeeEditPage.tsx` | "Always flag this store as…" row |
+| `desktop-client/src/components/sidebar/PrimaryButtons.tsx` | _Insights_ sidebar entry |
 
 ## Updating to a new upstream release
 

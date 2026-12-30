@@ -16,7 +16,9 @@ export type FeatureFlag =
   | 'mobileTabBar'
   | 'quickAddTransaction'
   | 'transactionSwipeActions'
-  | 'spendingFlags';
+  | 'spendingFlags'
+  | 'insightsDashboard'
+  | 'wastedSpendingReport';
 
 /**
  * Cross-device preferences. These sync across devices when they are changed.
@@ -77,7 +79,8 @@ export type SyncedPrefs = Partial<
     | `learn-categories`
     | `show-hidden-tags`
     | 'quickAddAccount'
-    | 'spendingFlags',
+    | 'spendingFlags'
+    | 'spendingFlagCaps',
     string
   >
 >;

@@ -21,6 +21,8 @@ const DEFAULT_FEATURE_FLAG_STATE: Record<FeatureFlag, boolean> = {
   quickAddTransaction: true,
   transactionSwipeActions: true,
   spendingFlags: true,
+  insightsDashboard: true,
+  wastedSpendingReport: true,
 };
 
 export function useFeatureFlag(name: FeatureFlag): boolean {

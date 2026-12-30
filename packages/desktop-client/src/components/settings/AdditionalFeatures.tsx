@@ -113,6 +113,28 @@ export function AdditionalFeatures() {
       >
         <Trans>Spending flags</Trans>
       </AdditionalFeatureToggle>
+      <AdditionalFeatureToggle
+        flag="insightsDashboard"
+        description={
+          <Trans>
+            A dashboard of spending, income and savings with charts. It is the
+            Home tab on mobile and has its own sidebar entry on desktop.
+          </Trans>
+        }
+      >
+        <Trans>Insights dashboard</Trans>
+      </AdditionalFeatureToggle>
+      <AdditionalFeatureToggle
+        flag="wastedSpendingReport"
+        description={
+          <Trans>
+            Totals, top stores and monthly caps for spending flagged Unnecessary
+            or Luxury. Needs spending flags.
+          </Trans>
+        }
+      >
+        <Trans>Wasted spending report</Trans>
+      </AdditionalFeatureToggle>
     </SettingsGroup>
   );
 }
