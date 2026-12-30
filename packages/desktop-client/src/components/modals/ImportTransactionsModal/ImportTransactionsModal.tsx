@@ -394,8 +394,13 @@ export function ImportTransactionsModal({
       const fileExtension = getFileType(filename);
       setFilename(filename);
 
+      // Only CSV and PDF files can be bank statements with a converter
+      const detectBankStatement =
+        isBankStatementImportEnabled &&
+        (fileExtension === 'csv' || fileExtension === 'pdf');
+
       let pdfText: string | undefined;
-      if (isBankStatementImportEnabled && fileExtension === 'pdf') {
+      if (detectBankStatement && fileExtension === 'pdf') {
         try {
           pdfText = await extractPdfText(filename);
         } catch {
@@ -415,8 +420,8 @@ export function ImportTransactionsModal({
         format,
       } = await send('transactions-parse-file', {
         filepath: filename,
-        options: isBankStatementImportEnabled
-          ? { ...options, detectBankStatement: true, pdfText }
+        options: detectBankStatement
+          ? { ...options, detectBankStatement, pdfText }
           : options,
       });
 
@@ -1466,11 +1471,7 @@ export function ImportTransactionsModal({
                     autoFocus
                     isDisabled={count === 0}
                     isLoading={loadingState === 'importing'}
-                    style={
-                      isNarrowWidth
-                        ? { flex: 1, height: styles.mobileMinHeight }
-                        : undefined
-                    }
+                    style={isNarrowWidth ? { flex: 1, height: 44 } : undefined}
                     onPress={() => {
                       void onImport(() => state.close());
                     }}

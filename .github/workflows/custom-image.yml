@@ -1,0 +1,90 @@
+name: Build Custom Docker Image
+
+# Builds the same image as the official `actualbudget/actual-server` (the
+# ubuntu flavour that `:latest` points at) from the `custom` branch of this
+# fork, and pushes it to the GitHub Container Registry of the fork's owner.
+on:
+  push:
+    branches:
+      - custom
+  workflow_dispatch:
+
+concurrency:
+  group: custom-image-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: Build Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      # Creates the following tags:
+      # - actual-server:custom
+      # - actual-server:custom-YYYYMMDD-<shortsha>
+      - name: Compute image name and tags
+        id: meta
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/actual-server"
+          DATED_TAG="custom-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE}:custom"
+            echo "${IMAGE}:${DATED_TAG}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "Image tags: ${IMAGE}:custom and ${IMAGE}:${DATED_TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Building outside of the docker image allows us to build once and
+      # avoids yarn memory issues, exactly as the official image is built.
+      - name: Set up environment
+        uses: ./.github/actions/setup
+      - name: Build Web
+        run: yarn build:server
+
+      - name: Build image for testing
+        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+        with:
+          context: .
+          push: false
+          load: true
+          file: packages/sync-server/docker/ubuntu.Dockerfile
+          tags: actualbudget/actual-server-testing
+
+      - name: Test that the docker image boots
+        timeout-minutes: 1
+        run: |
+          docker run --detach --network=host --name actual-server actualbudget/actual-server-testing
+          HEALTHCMD=$(yq -r '.services.actual_server.healthcheck.test[1]' packages/sync-server/docker-compose.yml)
+          until docker exec actual-server sh -c "$HEALTHCMD"; do sleep 1; done
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs actual-server || true
+
+      # This will use the cache from the earlier build step and not rebuild the image
+      - name: Build and push image
+        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+        with:
+          context: .
+          push: true
+          file: packages/sync-server/docker/ubuntu.Dockerfile
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}

@@ -42,6 +42,7 @@ import type {
 import { FloatingActionBar } from '#components/mobile/FloatingActionBar';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategoriesById } from '#hooks/useCategories';
+import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useLocale } from '#hooks/useLocale';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
@@ -52,6 +53,7 @@ import { useUndo } from '#hooks/useUndo';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
+import { SwipeableTransactionListItem } from './SwipeableTransactionListItem';
 import { ROW_HEIGHT, TransactionListItem } from './TransactionListItem';
 
 // The floating action bar's height and bottom offset, plus a small gap.
@@ -133,6 +135,7 @@ export function TransactionList({
 
   const dispatchSelected = useSelectedDispatch();
   const selectedTransactions = useSelectedItems();
+  const isSwipeActionsEnabled = useFeatureFlag('transactionSwipeActions');
 
   const onTransactionPress: (
     transaction: TransactionEntity,
@@ -243,16 +246,35 @@ export function TransactionList({
                   {transaction => (
                     <ListBoxItem textValue={transaction.id} value={transaction}>
                       {itemProps => (
-                        <TransactionListItem
-                          {...itemProps}
-                          showRunningBalance={showRunningBalances}
-                          runningBalance={runningBalances?.get(transaction.id)}
+                        <SwipeableTransactionListItem
                           transaction={transaction}
-                          isReconciling={isReconciling}
-                          onPress={trans => onTransactionPress(trans)}
-                          onLongPress={trans => onTransactionPress(trans, true)}
-                          onToggleCleared={onToggleTransactionCleared}
-                        />
+                          isDisabled={
+                            !isSwipeActionsEnabled ||
+                            isReconciling ||
+                            selectedTransactions.size > 0 ||
+                            isPreviewId(transaction.id) ||
+                            transaction.is_child
+                          }
+                        >
+                          {({ guardPress }) => (
+                            <TransactionListItem
+                              {...itemProps}
+                              showRunningBalance={showRunningBalances}
+                              runningBalance={runningBalances?.get(
+                                transaction.id,
+                              )}
+                              transaction={transaction}
+                              isReconciling={isReconciling}
+                              onPress={guardPress(trans =>
+                                onTransactionPress(trans),
+                              )}
+                              onLongPress={guardPress(trans =>
+                                onTransactionPress(trans, true),
+                              )}
+                              onToggleCleared={onToggleTransactionCleared}
+                            />
+                          )}
+                        </SwipeableTransactionListItem>
                       )}
                     </ListBoxItem>
                   )}

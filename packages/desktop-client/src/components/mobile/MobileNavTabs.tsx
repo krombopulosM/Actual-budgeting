@@ -8,8 +8,13 @@ import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import {
   SvgAdd,
   SvgCog,
+  SvgHome,
   SvgPiggyBank,
   SvgReports,
+  SvgStoreFront,
+  SvgTag,
+  SvgTuning,
+  SvgViewList,
   SvgWallet,
 } from '@actual-app/components/icons/v1';
 import { SvgCalendar3 } from '@actual-app/components/icons/v2';
@@ -18,12 +23,14 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { useDrag } from '@use-gesture/react';
 
+import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
 import { useScrollListener } from '#hooks/useScrollListener';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
 const COLUMN_COUNT = 3;
+const TAB_BAR_COLUMN_COUNT = 5;
 const ROW_COUNT = 2;
 const PILL_HEIGHT = 15;
 const ROW_HEIGHT = 70;
@@ -40,15 +47,18 @@ export function MobileNavTabs() {
   const { isNarrowWidth } = useResponsive();
   const isTestEnv = useIsTestEnv();
   const dispatch = useDispatch();
+  const isTabBarEnabled = useFeatureFlag('mobileTabBar');
+  const isQuickAddEnabled = useFeatureFlag('quickAddTransaction');
+  const columnCount = isTabBarEnabled ? TAB_BAR_COLUMN_COUNT : COLUMN_COUNT;
   const [navbarState, setNavbarState] = useState<'default' | 'open' | 'hidden'>(
     'default',
   );
 
   const navTabStyle = {
-    flex: `1 1 ${100 / COLUMN_COUNT}%`,
+    flex: `1 1 ${100 / columnCount}%`,
     height: ROW_HEIGHT,
-    padding: 10,
-    maxWidth: `${100 / COLUMN_COUNT}%`,
+    padding: isTabBarEnabled ? '10px 2px' : 10,
+    maxWidth: `${100 / columnCount}%`,
   };
 
   const [{ y }, api] = useSpring(() => ({ from: { y: OPEN_DEFAULT_Y } }), []);
@@ -122,7 +132,73 @@ export function MobileNavTabs() {
     };
   }, [dispatch, isNarrowWidth, navbarState]);
 
-  const navTabs = [
+  // Home, Spending, quick add, Stores and Budget on the first row. The
+  // remaining pages are on the second row, reached by dragging the bar up.
+  const tabBarTabs = [
+    {
+      name: t('Home'),
+      path: '/reports',
+      style: navTabStyle,
+      Icon: SvgHome,
+    },
+    {
+      name: t('Spending'),
+      path: '/accounts/all',
+      style: navTabStyle,
+      Icon: SvgViewList,
+    },
+    {
+      name: t('Add'),
+      path: isQuickAddEnabled ? '/transactions/quick-add' : '/transactions/new',
+      style: navTabStyle,
+      Icon: SvgAdd,
+    },
+    {
+      name: t('Stores'),
+      path: '/payees',
+      style: navTabStyle,
+      Icon: SvgStoreFront,
+    },
+    {
+      name: t('Budget'),
+      path: '/budget',
+      style: navTabStyle,
+      Icon: SvgWallet,
+    },
+    {
+      name: t('Accounts'),
+      path: '/accounts',
+      end: true,
+      style: navTabStyle,
+      Icon: SvgPiggyBank,
+    },
+    {
+      name: t('Schedules'),
+      path: '/schedules',
+      style: navTabStyle,
+      Icon: SvgCalendar3,
+    },
+    {
+      name: t('Rules'),
+      path: '/rules',
+      style: navTabStyle,
+      Icon: SvgTuning,
+    },
+    {
+      name: t('Tags'),
+      path: '/tags',
+      style: navTabStyle,
+      Icon: SvgTag,
+    },
+    {
+      name: t('Settings'),
+      path: '/settings',
+      style: navTabStyle,
+      Icon: SvgCog,
+    },
+  ];
+
+  const defaultTabs = [
     {
       name: t('Budget'),
       path: '/budget',
@@ -159,7 +235,9 @@ export function MobileNavTabs() {
       style: navTabStyle,
       Icon: SvgCog,
     },
-  ].map(tab => (
+  ];
+
+  const navTabs = (isTabBarEnabled ? tabBarTabs : defaultTabs).map(tab => (
     <NavTab key={tab.path} onClick={() => openDefault()} {...tab} />
   ));
 
@@ -269,15 +347,25 @@ type NavTabIconProps = {
 type NavTabProps = {
   name: string;
   path: string;
+  // Only match the exact path, for a tab whose path is a prefix of another
+  end?: boolean;
   Icon: ComponentType<NavTabIconProps>;
   style?: CSSProperties;
   onClick: ComponentProps<typeof NavLink>['onClick'];
 };
 
-function NavTab({ Icon: TabIcon, name, path, style, onClick }: NavTabProps) {
+function NavTab({
+  Icon: TabIcon,
+  name,
+  path,
+  end,
+  style,
+  onClick,
+}: NavTabProps) {
   return (
     <NavLink
       to={path}
+      end={end}
       style={({ isActive }) => ({
         ...styles.noTapHighlight,
         alignItems: 'center',
@@ -296,4 +384,13 @@ function NavTab({ Icon: TabIcon, name, path, style, onClick }: NavTabProps) {
       {name}
     </NavLink>
   );
+}
+
+/**
+ * The navigation bar for pages that only show it as part of the simplified
+ * mobile tab bar.
+ */
+export function MobileTabBarNavTabs() {
+  const isTabBarEnabled = useFeatureFlag('mobileTabBar');
+  return isTabBarEnabled ? <MobileNavTabs /> : null;
 }

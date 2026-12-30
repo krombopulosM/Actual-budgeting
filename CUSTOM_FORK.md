@@ -1,0 +1,180 @@
+# Custom fork of Actual Budget
+
+This fork adds features on top of Actual Budget while keeping the budget file
+fully compatible with the stock app. It is built from the pinned upstream
+release **`v26.12.0`** of [`actualbudget/actual`](https://github.com/actualbudget/actual).
+
+## Ground rules
+
+- **No schema changes.** No migrations, no new tables or columns, no changes
+  to the sync/CRDT message format. New data lives only in things Actual already
+  supports: transaction notes, rules, payees, schedules and synced preferences
+  (new preference _keys_ only).
+- **Additive code.** New features are new files. Edits to upstream files are
+  kept to registrations (a route, a menu row, an option) so that upstream
+  releases merge cleanly. Every edit to an upstream file is listed below.
+- **Every feature has a toggle**, all on by default, under
+  _Settings → Experimental → Additional features_. They use Actual's own
+  feature-flag mechanism (`flags.*` synced preferences, `useFeatureFlag`).
+- **Nothing leaves the device or server.** No external APIs, analytics or
+  telemetry. PDF statements are read in the browser.
+- Authentication, OpenID, the server login code and encryption are untouched.
+
+## Repository map (verified against `v26.12.0`)
+
+| Area              | Path                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| React UI          | `packages/desktop-client` (workspace `@actual-app/web`)                                                     |
+| Mobile screens    | `packages/desktop-client/src/components/mobile/`                                                            |
+| Mobile navigation | `packages/desktop-client/src/components/mobile/MobileNavTabs.tsx`                                           |
+| Routes            | `packages/desktop-client/src/components/FinancesApp.tsx`                                                    |
+| Reports           | `packages/desktop-client/src/components/reports/`                                                           |
+| Import modal      | `packages/desktop-client/src/components/modals/ImportTransactionsModal/`                                    |
+| Feature flags     | `packages/loot-core/src/types/prefs.ts`, `packages/desktop-client/src/hooks/useFeatureFlag.ts`              |
+| Flag settings UI  | `packages/desktop-client/src/components/settings/Experimental.tsx`                                          |
+| Budget logic      | `packages/loot-core` (workspace `@actual-app/core`)                                                         |
+| AQL queries       | `packages/loot-core/src/shared/query.ts` (`q('transactions')…`), run with `aqlQuery`                        |
+| File-import parse | `packages/loot-core/src/server/transactions/import/` (`parse-file.ts`, `ofx2json.ts`, `qif2json.ts`, …)     |
+| Import matching   | `packages/loot-core/src/server/accounts/sync.ts` (`reconcileTransactions`)                                  |
+| Sync server       | `packages/sync-server` (workspace `@actual-app/sync-server`)                                                |
+| Server Dockerfile | `packages/sync-server/docker/ubuntu.Dockerfile` (what `actualbudget/actual-server:latest` is built from)    |
+| Shared UI         | `packages/component-library` (workspace `@actual-app/components`): theme tokens, `Button`, `View`, icons, … |
+| Node API          | `packages/api` (workspace `@actual-app/api`)                                                                |
+
+## Running things
+
+All commands run from the repository root (Node ≥ 22.18, Yarn 4).
+
+```bash
+yarn install
+
+# The app in a browser, at http://localhost:3001
+yarn start
+
+# The app together with a local sync server, at http://localhost:5006
+yarn start:server-dev
+
+# Checks
+yarn typecheck
+yarn lint          # yarn lint:fix to apply fixes
+yarn test
+
+# One test file
+yarn workspace @actual-app/core exec vitest --run src/server/transactions/import/barclays.test.ts
+```
+
+### Fixture budget
+
+Development and tests use a deterministic fixture budget, never real data.
+It has a "Barclays" current account and a "Yonder" credit card, the
+categories Food, Snacks, Travel, Bills, Subscriptions, Random purchases,
+Gifts, Old bills, Savings and Income, and six months of transactions
+(July to December 2026) with card-payment transfers, refunds, recurring
+payments and frequent vending-machine purchases.
+
+- Data: `packages/loot-core/src/mocks/fixture-budget.ts`
+- Generator: `packages/api/bin/create-fixture-budget.mts`
+
+```bash
+yarn build:api
+node packages/api/bin/create-fixture-budget.mts   # writes data/fixture-budget.zip
+```
+
+Open it in the app from the welcome screen: _Import my budget → Actual_ and
+choose `data/fixture-budget.zip`. The same file opens in a stock Actual
+build, which is how compatibility is checked.
+
+## Docker image
+
+The official `actualbudget/actual-server` image is built by
+`.github/workflows/docker-release.yml`: the web client is built outside
+Docker with `yarn build:server`, then `packages/sync-server/docker/ubuntu.Dockerfile`
+packages the server. `.github/workflows/custom-image.yml` does the same for
+this fork on every push to the `custom` branch and pushes to
+`ghcr.io/<owner>/actual-server` (owner lowercased) with the tags `custom`
+and `custom-YYYYMMDD-<shortsha>`. It builds `linux/amd64` only.
+
+To build the same image locally:
+
+```bash
+yarn install
+yarn build:server
+docker build -f packages/sync-server/docker/ubuntu.Dockerfile -t actual-server:custom .
+```
+
+The image is a drop-in replacement for `actualbudget/actual-server`: same
+entrypoint, port (5006), `/data` volume and environment variables.
+
+## Features
+
+| Feature                   | Flag                      | Stage |
+| ------------------------- | ------------------------- | ----- |
+| Bank statement converters | `bankStatementImport`     | 1     |
+| Import on mobile          | `mobileImport`            | 1     |
+| Simplified mobile tab bar | `mobileTabBar`            | 1     |
+| Quick add                 | `quickAddTransaction`     | 1     |
+| Swipe actions on mobile   | `transactionSwipeActions` | 1     |
+
+### Stage 1: statement import and mobile clean-up
+
+**Converters.** `barclays.ts` and `yonder.ts` in
+`packages/loot-core/src/server/transactions/import/` are pure TypeScript
+ports of the reference Python converters. `parse-file.ts` calls them when
+the client asks for bank-statement detection:
+
+- a `.csv` whose header is `Number,Date,Account,Amount,Subcategory,Memo`, or
+  which has no header but six columns with a date in the second one, is
+  converted as a Barclays export;
+- a `.pdf` is read in the browser with `pdfjs-dist`
+  (`ImportTransactionsModal/pdfText.ts` rebuilds layout lines from the
+  positioned text), and its text is converted if it mentions "Yonder";
+- anything else goes through the normal flow unchanged.
+
+Converted files skip the column mapping and show as "BARCLAYS" or "YONDER"
+in the import dialog, with a "Flip amount" option in case a statement's
+signs come out reversed. Duplicates are found by Actual's own matching and
+shown unticked. The converters work the same on desktop and mobile.
+
+**Mobile.** The account menu (tap the account name) has an _Import
+transactions_ row. The import dialog is full-screen on narrow screens with
+a preview list and a pinned Import button. The tab bar shows Home,
+Spending, Add, Stores and Budget, with Accounts, Schedules, Rules, Tags and
+Settings on a second row (drag the bar up). Until the insights dashboard
+and store breakdown exist (Stages 3 and 4), Home opens Reports and Stores
+opens Payees. Quick add (`/transactions/quick-add`) is an amount keypad
+with payee suggestions; picking a payee fills in the category of its most
+recent transaction, and the account it saves into is remembered in the
+`quickAddAccount` synced preference. Transaction rows can be swiped right
+to set the category and left to reveal Delete.
+
+### Edits to upstream files
+
+| File                                                                                       | Change                                                                                                       |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `loot-core/src/types/prefs.ts`                                                             | New feature-flag names and the `quickAddAccount` preference key                                              |
+| `loot-core/src/server/transactions/import/parse-file.ts`                                   | Opt-in bank-statement detection for `.csv`, and `.pdf` text handling                                         |
+| `loot-core/src/server/transactions/app.ts`                                                 | `transactions-read-file` handler, so the client can read an uploaded PDF                                     |
+| `loot-core/package.json`                                                                   | Export of the fixture module                                                                                 |
+| `desktop-client/package.json`, `yarn.lock`                                                 | `pdfjs-dist` dev dependency                                                                                  |
+| `desktop-client/index.html`                                                                | Home-screen meta tags (`apple-mobile-web-app-*`, `mobile-web-app-capable`)                                   |
+| `desktop-client/src/hooks/useFeatureFlag.ts`                                               | Defaults for the new flags (on)                                                                              |
+| `desktop-client/src/components/settings/index.tsx`                                         | Registers the _Additional features_ settings group                                                           |
+| `desktop-client/src/components/FinancesApp.tsx`                                            | Quick add route; tab bar on the Spending and Stores pages                                                    |
+| `desktop-client/src/components/accounts/Account.tsx`                                       | `pdf` added to the import file picker                                                                        |
+| `desktop-client/src/components/modals/AccountMenuModal.tsx`                                | _Import transactions_ row on mobile                                                                          |
+| `desktop-client/src/components/modals/ImportTransactionsModal/ImportTransactionsModal.tsx` | Converted statements treated as pre-parsed (like OFX); full-screen layout and preview list on narrow screens |
+| `desktop-client/src/components/mobile/MobileNavTabs.tsx`                                   | Tab list and column count depend on the `mobileTabBar` flag                                                  |
+| `desktop-client/src/components/mobile/transactions/TransactionList.tsx`                    | Rows wrapped in the swipe-action component                                                                   |
+| `desktop-client/src/components/mobile/utils.ts`                                            | `MIN_TAP_TARGET` constant                                                                                    |
+
+With every flag switched off, these screens behave as in stock Actual.
+
+## Updating to a new upstream release
+
+```bash
+git fetch upstream refs/tags/vX.Y.Z:refs/tags/vX.Y.Z
+git merge vX.Y.Z
+yarn install && yarn typecheck && yarn lint && yarn test
+```
+
+Conflicts can only arise in the files in the table above.

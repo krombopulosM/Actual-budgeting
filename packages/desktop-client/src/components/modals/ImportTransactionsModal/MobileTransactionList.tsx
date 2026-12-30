@@ -10,6 +10,7 @@ import type { CategoryEntity } from '@actual-app/core/types/models';
 
 import { FinancialText } from '#components/FinancialText';
 import { Checkbox } from '#components/forms';
+import { MIN_TAP_TARGET } from '#components/mobile/utils';
 
 import {
   applyFieldMappings,
@@ -150,7 +151,7 @@ function MobileTransaction({
         alignItems: 'center',
         flexShrink: 0,
         gap: spacing.md,
-        minHeight: styles.mobileMinHeight,
+        minHeight: MIN_TAP_TARGET,
         padding: `${spacing.sm}px ${spacing.md}px`,
         borderBottom: `1px solid ${theme.tableBorder}`,
         textDecoration: transaction.tombstone ? 'line-through' : 'none',
@@ -165,8 +166,8 @@ function MobileTransaction({
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
-            width: styles.mobileMinHeight,
-            height: styles.mobileMinHeight,
+            width: MIN_TAP_TARGET,
+            height: MIN_TAP_TARGET,
             margin: `-${spacing.sm}px 0 -${spacing.sm}px -${spacing.md}px`,
           }}
         >

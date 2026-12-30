@@ -51,3 +51,7 @@ export function withFilterParam(search: string, filter: string) {
   const next = params.toString();
   return next ? `?${next}` : '';
 }
+
+// The smallest comfortable touch target, used by the additional mobile
+// features. Existing screens keep `styles.mobileMinHeight`.
+export const MIN_TAP_TARGET = 44;

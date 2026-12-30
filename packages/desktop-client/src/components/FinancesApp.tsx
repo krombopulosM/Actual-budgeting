@@ -31,7 +31,8 @@ import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
-import { MobileNavTabs } from './mobile/MobileNavTabs';
+import { MobileNavTabs, MobileTabBarNavTabs } from './mobile/MobileNavTabs';
+import { QuickAddTransaction } from './mobile/transactions/QuickAddTransaction';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
 import { NotificationsPage } from './news/NotificationsPage';
 import { Notifications } from './Notifications';
@@ -540,6 +541,20 @@ export function FinancesApp() {
                     />
 
                     <Route
+                      path="/transactions/quick-add"
+                      element={
+                        <ErrorBoundary
+                          FallbackComponent={FeatureErrorFallback}
+                          resetKeys={[location.pathname]}
+                        >
+                          <WideNotSupported>
+                            <QuickAddTransaction />
+                          </WideNotSupported>
+                        </ErrorBoundary>
+                      }
+                    />
+
+                    <Route
                       path="/transactions/:transactionId"
                       element={
                         <ErrorBoundary
@@ -603,6 +618,11 @@ export function FinancesApp() {
                     element={<MobileNavTabs />}
                   />
                   <Route path="/schedules" element={<MobileNavTabs />} />
+                  <Route
+                    path="/accounts/all"
+                    element={<MobileTabBarNavTabs />}
+                  />
+                  <Route path="/payees" element={<MobileTabBarNavTabs />} />
                   <Route path="*" element={null} />
                 </Routes>
               </MobilePageHeaderProvider>
