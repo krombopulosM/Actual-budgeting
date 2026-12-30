@@ -29,7 +29,11 @@ type ScheduleEditModalProps = Extract<
   { name: 'schedule-edit' }
 >['options'];
 
-export function ScheduleEditModal({ id, transaction }: ScheduleEditModalProps) {
+export function ScheduleEditModal({
+  id,
+  transaction,
+  frequency = 'monthly',
+}: ScheduleEditModalProps) {
   const { t } = useTranslation();
 
   const adding = id == null;
@@ -63,7 +67,7 @@ export function ScheduleEditModal({ id, transaction }: ScheduleEditModalProps) {
           _payee: transaction.payee ? transaction.payee : '',
           _date: {
             ...date,
-            frequency: 'monthly',
+            frequency,
             start: transaction.date,
             patterns: [],
           },
@@ -77,7 +81,7 @@ export function ScheduleEditModal({ id, transaction }: ScheduleEditModalProps) {
       _actions: [],
       ...transFields,
     } satisfies Partial<ScheduleEntity>;
-  }, [adding, fromTrans, payees, transaction]);
+  }, [adding, frequency, fromTrans, payees, transaction]);
 
   const { state, dispatch, loadSchedule } = useScheduleEdit({
     scheduleId: id,

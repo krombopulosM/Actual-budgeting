@@ -346,7 +346,12 @@ export type Modal =
     }
   | {
       name: 'schedule-edit';
-      options: { id?: string; transaction?: TransactionEntity } | null;
+      options: {
+        id?: string;
+        transaction?: TransactionEntity;
+        /** How often a schedule made from `transaction` repeats. */
+        frequency?: 'weekly' | 'monthly' | 'yearly';
+      } | null;
     }
   | {
       name: 'schedule-link';

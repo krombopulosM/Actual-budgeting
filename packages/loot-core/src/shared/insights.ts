@@ -19,6 +19,8 @@ export type InsightsTransaction = {
   isTransfer: boolean;
   isStartingBalance: boolean;
   isOffBudget: boolean;
+  /** The account, for screens that open or schedule the transaction. */
+  account?: string | null;
 };
 
 export type InsightsCategory = {

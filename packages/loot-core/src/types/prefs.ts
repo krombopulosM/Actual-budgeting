@@ -18,7 +18,10 @@ export type FeatureFlag =
   | 'transactionSwipeActions'
   | 'spendingFlags'
   | 'insightsDashboard'
-  | 'wastedSpendingReport';
+  | 'wastedSpendingReport'
+  | 'storeBreakdown'
+  | 'recurringPayments'
+  | 'groupTargets';
 
 /**
  * Cross-device preferences. These sync across devices when they are changed.
@@ -80,7 +83,8 @@ export type SyncedPrefs = Partial<
     | `show-hidden-tags`
     | 'quickAddAccount'
     | 'spendingFlags'
-    | 'spendingFlagCaps',
+    | 'spendingFlagCaps'
+    | 'groupTargetsMembers',
     string
   >
 >;

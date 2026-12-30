@@ -56,6 +56,9 @@ export function Insights() {
   const locale = useLocale();
   const { isNarrowWidth } = useResponsive();
   const isWastedReportEnabled = useFeatureFlag('wastedSpendingReport');
+  const isStoresEnabled = useFeatureFlag('storeBreakdown');
+  const isRecurringEnabled = useFeatureFlag('recurringPayments');
+  const isGroupTargetsEnabled = useFeatureFlag('groupTargets');
   const { isEnabled: isFlagsEnabled, flags } = useSpendingFlags();
   const { formatMoney, formatChange, formatPercent } = useInsightsFormat();
   const { selection, setSelection, period } = usePeriodSelection(1);
@@ -193,10 +196,27 @@ export function Insights() {
                   : t('same number of days'),
             })}
           </Text>
-          <View style={{ flexDirection: 'row', gap: 16 }}>
+          <View
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: '6px 16px' }}
+          >
             {isWastedReportEnabled && isFlagsEnabled && (
               <Link variant="internal" to="/insights/wasted">
                 <Trans>Wasted spending report</Trans>
+              </Link>
+            )}
+            {isStoresEnabled && (
+              <Link variant="internal" to="/stores">
+                <Trans>Stores</Trans>
+              </Link>
+            )}
+            {isRecurringEnabled && (
+              <Link variant="internal" to="/recurring">
+                <Trans>Recurring payments</Trans>
+              </Link>
+            )}
+            {isGroupTargetsEnabled && (
+              <Link variant="internal" to="/group-targets">
+                <Trans>Group targets</Trans>
               </Link>
             )}
             <Link variant="internal" to="/reports">

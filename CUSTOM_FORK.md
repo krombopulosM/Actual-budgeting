@@ -117,6 +117,9 @@ entrypoint, port (5006), `/data` volume and environment variables.
 | Spending flags            | `spendingFlags`           | 2     |
 | Insights dashboard        | `insightsDashboard`       | 3     |
 | Wasted spending report    | `wastedSpendingReport`    | 3     |
+| Store breakdown           | `storeBreakdown`          | 4     |
+| Recurring payments        | `recurringPayments`       | 4     |
+| Group targets             | `groupTargets`            | 4     |
 
 ### Stage 1: statement import and mobile clean-up
 
@@ -206,6 +209,37 @@ build without this feature the flags are ordinary note tags.
 - The data comes from one live AQL query (`useInsightsData.ts`); nothing new
   is stored apart from the caps preference.
 
+### Stage 4: stores, recurring payments and group targets
+
+- **Stores:** `loot-core/src/shared/stores.ts` (pure, unit-tested) groups
+  spending by payee: visits, total, average, last visit, visits a week,
+  monthly totals, dominant flag and the change from the previous period. It
+  also suggests payee merges (`KLARNA* <store>`, `<name> - NYX`, trailing
+  store numbers, a long shared prefix). The pages are
+  `components/stores/Stores.tsx` (`/stores`, the Stores tab on mobile) and
+  `StoreDetail.tsx` (`/stores/:id`). "Always categorise as…" and "Always flag
+  as…" make ordinary rules; a merge goes through Actual's own confirm dialog
+  and `payees-merge`.
+- **Recurring payments:** `loot-core/src/shared/recurring.ts` (pure,
+  unit-tested against the fixture budget) finds payees paid three or more
+  times at weekly (±2 days), monthly (±5) or yearly (±15) intervals for
+  amounts within ±15%. Weekly and monthly payments are judged on the last 12
+  months; yearly ones need more history, so the page loads about three
+  years. `components/recurring/RecurringPayments.tsx` (`/recurring`) lists
+  them; "Create schedule" opens Actual's schedule dialog pre-filled.
+- **Group targets:** `/group-targets` compares this month's spent, earned
+  and saved, and each category's budgeted and spent amounts, between the
+  open budget and budgets other people have shared through Actual's **User
+  access**. Sign-in is untouched: everyone keeps their own OpenID login and
+  budget. `loot-core/src/server/group-targets/` downloads a shared budget
+  into memory with the same two requests the app uses to download a budget
+  (`/download-user-file`, then `/sync` with no messages), reads the totals
+  and throws the copy away. Only totals and category names leave that code;
+  payees and notes are never read. An end-to-end encrypted budget shows
+  "Not available". The chosen budgets are a JSON list of file ids in the
+  `groupTargetsMembers` synced preference. Actual has no read-only grant:
+  User access itself lets the other person open the whole budget.
+
 ### Edits to upstream files
 
 | File                                                                                       | Change                                                                                                       |
@@ -234,6 +268,8 @@ With every flag switched off, these screens behave as in stock Actual.
 | `desktop-client/src/components/payees/PayeeTableRow.tsx` | "Always flag as…" context-menu item |
 | `desktop-client/src/components/mobile/payees/MobilePayeeEditPage.tsx` | "Always flag this store as…" row |
 | `desktop-client/src/components/sidebar/PrimaryButtons.tsx` | _Insights_ sidebar entry |
+| `desktop-client/src/components/schedules/ScheduleEditModal.tsx` | Optional `frequency` for a schedule made from a transaction (default unchanged: monthly) |
+| `loot-core/src/server/main.ts`, `loot-core/src/types/handlers.ts` | Register the group-targets handlers |
 
 ## Updating to a new upstream release
 

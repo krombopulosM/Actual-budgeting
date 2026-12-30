@@ -135,6 +135,41 @@ export function AdditionalFeatures() {
       >
         <Trans>Wasted spending report</Trans>
       </AdditionalFeatureToggle>
+      <AdditionalFeatureToggle
+        flag="storeBreakdown"
+        description={
+          <Trans>
+            Spending by store with visits, averages and trends, a page for each
+            store, and suggestions for merging duplicate payees. It is the
+            Stores tab on mobile.
+          </Trans>
+        }
+      >
+        <Trans>Store breakdown</Trans>
+      </AdditionalFeatureToggle>
+      <AdditionalFeatureToggle
+        flag="recurringPayments"
+        description={
+          <Trans>
+            Finds subscriptions and other regular payments in your transactions,
+            with their yearly cost and a button to create a schedule.
+          </Trans>
+        }
+      >
+        <Trans>Recurring payments</Trans>
+      </AdditionalFeatureToggle>
+      <AdditionalFeatureToggle
+        flag="groupTargets"
+        description={
+          <Trans>
+            A read-only page comparing this month's totals and category targets
+            with people who have shared their budget with you. It never shows
+            payees, notes or transactions.
+          </Trans>
+        }
+      >
+        <Trans>Group targets</Trans>
+      </AdditionalFeatureToggle>
     </SettingsGroup>
   );
 }

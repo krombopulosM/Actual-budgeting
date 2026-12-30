@@ -16,6 +16,7 @@ type TransactionRow = {
   amount: number;
   category: string | null;
   payee: string | null;
+  account: string | null;
   notes: string | null;
   transfer_id: string | null;
   starting_balance_flag: boolean | null;
@@ -50,6 +51,7 @@ export function useInsightsData(range: InsightsPeriod): InsightsData {
           'amount',
           'category',
           'payee',
+          'account',
           'notes',
           'transfer_id',
           'starting_balance_flag',
@@ -71,6 +73,7 @@ export function useInsightsData(range: InsightsPeriod): InsightsData {
       isTransfer: row.transfer_id != null,
       isStartingBalance: Boolean(row.starting_balance_flag),
       isOffBudget: false,
+      account: row.account,
     })),
     categories: categoryList.map(category => ({
       id: category.id,

@@ -50,6 +50,7 @@ export function MobileNavTabs() {
   const isTabBarEnabled = useFeatureFlag('mobileTabBar');
   const isQuickAddEnabled = useFeatureFlag('quickAddTransaction');
   const isInsightsEnabled = useFeatureFlag('insightsDashboard');
+  const isStoresEnabled = useFeatureFlag('storeBreakdown');
   const columnCount = isTabBarEnabled ? TAB_BAR_COLUMN_COUNT : COLUMN_COUNT;
   const [navbarState, setNavbarState] = useState<'default' | 'open' | 'hidden'>(
     'default',
@@ -156,7 +157,7 @@ export function MobileNavTabs() {
     },
     {
       name: t('Stores'),
-      path: '/payees',
+      path: isStoresEnabled ? '/stores' : '/payees',
       style: navTabStyle,
       Icon: SvgStoreFront,
     },

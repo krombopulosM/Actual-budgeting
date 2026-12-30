@@ -23,6 +23,9 @@ const DEFAULT_FEATURE_FLAG_STATE: Record<FeatureFlag, boolean> = {
   spendingFlags: true,
   insightsDashboard: true,
   wastedSpendingReport: true,
+  storeBreakdown: true,
+  recurringPayments: true,
+  groupTargets: true,
 };
 
 export function useFeatureFlag(name: FeatureFlag): boolean {
