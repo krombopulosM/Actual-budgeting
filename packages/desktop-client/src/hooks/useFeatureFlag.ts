@@ -15,6 +15,11 @@ const DEFAULT_FEATURE_FLAG_STATE: Record<FeatureFlag, boolean> = {
   sankeyReport: false,
   mobileCalculator: false,
   monteCarloReport: false,
+  bankStatementImport: true,
+  mobileImport: true,
+  mobileTabBar: true,
+  quickAddTransaction: true,
+  transactionSwipeActions: true,
 };
 
 export function useFeatureFlag(name: FeatureFlag): boolean {

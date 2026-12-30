@@ -15,6 +15,7 @@ import {
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button, ButtonWithLoading } from '@actual-app/components/button';
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Input } from '@actual-app/components/input';
 import { Select } from '@actual-app/components/select';
 import { SpaceBetween } from '@actual-app/components/space-between';
@@ -23,6 +24,7 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
+import { isBankStatementFormat } from '@actual-app/core/server/transactions/import/bank-statement';
 import type { ParseFileOptions } from '@actual-app/core/server/transactions/import/parse-file';
 import { amountToInteger } from '@actual-app/core/shared/util';
 import { useQueryClient } from '@tanstack/react-query';
@@ -37,13 +39,16 @@ import { LabeledCheckbox } from '#components/forms/LabeledCheckbox';
 import { TableHeader, TableWithNavigator } from '#components/table';
 import { useCategories } from '#hooks/useCategories';
 import { useDateFormat } from '#hooks/useDateFormat';
+import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useSyncedPrefs } from '#hooks/useSyncedPrefs';
 import { payeeQueries } from '#payees';
 
 import { DateFormatSelect } from './DateFormatSelect';
 import { FieldMappings } from './FieldMappings';
 import { InOutOption } from './InOutOption';
+import { MobileTransactionList } from './MobileTransactionList';
 import { MultiplierOption } from './MultiplierOption';
+import { extractPdfText } from './pdfText';
 import { Transaction } from './Transaction';
 import type { DateFormat, FieldMapping, ImportTransaction } from './utils';
 import {
@@ -212,6 +217,8 @@ export function ImportTransactionsModal({
   const dateFormat = useDateFormat() || ('MM/dd/yyyy' as const);
   const [prefs, savePrefs] = useSyncedPrefs();
   const { data: { list: categories } = { list: [] } } = useCategories();
+  const { isNarrowWidth } = useResponsive();
+  const isBankStatementImportEnabled = useFeatureFlag('bankStatementImport');
 
   const [multiplierAmount, setMultiplierAmount] = useState('');
   const [loadingState, setLoadingState] = useState<
@@ -298,9 +305,9 @@ export function ImportTransactionsModal({
       multiplierAmount: string,
     ) => {
       const previewTransactions = [];
-      const inOutModeEnabled = isOfxFile(filetype) ? false : inOutMode;
+      const inOutModeEnabled = isPreParsedFile(filetype) ? false : inOutMode;
       const getTransDate: (trans: ImportTransaction) => string | null =
-        isOfxFile(filetype)
+        isPreParsedFile(filetype)
           ? trans => trans.date ?? null
           : trans => parseDate(trans.date, parseDateFormat);
 
@@ -384,17 +391,39 @@ export function ImportTransactionsModal({
     ) => {
       setLoadingState('parsing');
 
-      const filetype = getFileType(filename);
+      const fileExtension = getFileType(filename);
       setFilename(filename);
-      setFileType(filetype);
 
-      const { errors, transactions: parsedTransactions = [] } = await send(
-        'transactions-parse-file',
-        {
-          filepath: filename,
-          options,
-        },
-      );
+      let pdfText: string | undefined;
+      if (isBankStatementImportEnabled && fileExtension === 'pdf') {
+        try {
+          pdfText = await extractPdfText(filename);
+        } catch {
+          setFileType(fileExtension);
+          setError({
+            parsed: true,
+            message: t('Unable to read the PDF file'),
+          });
+          setLoadingState(null);
+          return;
+        }
+      }
+
+      const {
+        errors,
+        transactions: parsedTransactions = [],
+        format,
+      } = await send('transactions-parse-file', {
+        filepath: filename,
+        options: isBankStatementImportEnabled
+          ? { ...options, detectBankStatement: true, pdfText }
+          : options,
+      });
+
+      // Recognised bank statements are converted while parsing, so they
+      // skip the field mappings of their file type.
+      const filetype = format ?? fileExtension;
+      setFileType(filetype);
 
       let index = 0;
       const transactions = parsedTransactions.map(trans => {
@@ -418,7 +447,9 @@ export function ImportTransactionsModal({
       } else {
         if (
           !preserveImportSettings &&
-          (filetype === 'csv' || filetype === 'qif')
+          (filetype === 'csv' ||
+            filetype === 'qif' ||
+            isBankStatementFormat(filetype))
         ) {
           const flipAmount =
             String(prefs[`flip-amount-${accountId}-${filetype}`]) === 'true';
@@ -467,7 +498,7 @@ export function ImportTransactionsModal({
       setLoadingState(null);
     },
     // We use some state variables from the component, but do not want to re-parse when they change
-    [accountId, prefs],
+    [accountId, prefs, isBankStatementImportEnabled, t],
   );
 
   function onMultiplierChange(e) {
@@ -557,7 +588,7 @@ export function ImportTransactionsModal({
       filters: [
         {
           name: 'Financial Files',
-          extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xml'],
+          extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xml', 'pdf'],
         },
       ],
     });
@@ -662,7 +693,7 @@ export function ImportTransactionsModal({
       trans = fieldMappings ? applyFieldMappings(trans, fieldMappings) : trans;
 
       const date =
-        isOfxFile(filetype) || isCamtFile(filetype)
+        isPreParsedFile(filetype) || isCamtFile(filetype)
           ? trans.date
           : parseDate(trans.date, parseDateFormat);
       if (date == null) {
@@ -676,7 +707,7 @@ export function ImportTransactionsModal({
       const { amount } = parseAmountFields(
         trans,
         splitMode,
-        isOfxFile(filetype) ? false : inOutMode,
+        isPreParsedFile(filetype) ? false : inOutMode,
         outValue,
         flipAmount,
         multiplierAmount,
@@ -735,7 +766,7 @@ export function ImportTransactionsModal({
       return;
     }
 
-    if (!isOfxFile(filetype) && !isCamtFile(filetype)) {
+    if (!isPreParsedFile(filetype) && !isCamtFile(filetype)) {
       const key = `parse-date-${accountId}-${filetype}`;
       savePrefs({ [key]: parseDateFormat });
     }
@@ -764,7 +795,11 @@ export function ImportTransactionsModal({
       savePrefs({ [`csv-out-value-${accountId}`]: String(outValue) });
     }
 
-    if (filetype === 'csv' || filetype === 'qif') {
+    if (
+      filetype === 'csv' ||
+      filetype === 'qif' ||
+      isBankStatementFormat(filetype)
+    ) {
       savePrefs({
         [`flip-amount-${accountId}-${filetype}`]: String(flipAmount),
         [`import-notes-${accountId}-${filetype}`]: String(importNotes),
@@ -814,7 +849,7 @@ export function ImportTransactionsModal({
 
   const onImportPreview = useEffectEvent(async () => {
     // Filter by start date before preview and deduplication
-    const isPreParsed = isOfxFile(filetype) || isCamtFile(filetype);
+    const isPreParsed = isPreParsedFile(filetype) || isCamtFile(filetype);
     const filteredTransactions = filterByStartDate(
       parsedTransactions,
       startDate,
@@ -951,14 +986,24 @@ export function ImportTransactionsModal({
     <Modal
       name="import-transactions"
       isLoading={loadingState === 'parsing'}
-      containerProps={{ style: { width: 800 } }}
+      containerProps={{
+        style: isNarrowWidth
+          ? {
+              width: '100vw',
+              maxWidth: '100vw',
+              height: 'var(--visual-viewport-height)',
+              maxHeight: 'var(--visual-viewport-height)',
+              borderRadius: 0,
+            }
+          : { width: 800 },
+      }}
     >
       {({ state }) => (
         <>
           <ModalHeader
             title={
               t('Import transactions') +
-              (filetype ? ` (${filetype.toUpperCase()})` : '')
+              (filetype && !isNarrowWidth ? ` (${filetype.toUpperCase()})` : '')
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
@@ -972,7 +1017,24 @@ export function ImportTransactionsModal({
               </Text>
             </View>
           )}
-          {(!error || !error.parsed) && (
+          {(!error || !error.parsed) && isNarrowWidth && (
+            <MobileTransactionList
+              transactions={transactions}
+              fieldMappings={fieldMappings}
+              showParsed={filetype === 'csv' || filetype === 'qif'}
+              parseDateFormat={parseDateFormat}
+              dateFormat={dateFormat}
+              splitMode={splitMode}
+              inOutMode={inOutMode}
+              outValue={outValue}
+              flipAmount={flipAmount}
+              multiplierAmount={multiplierAmount}
+              categories={categories}
+              onCheckTransaction={onCheckTransaction}
+              reconcile={reconcile}
+            />
+          )}
+          {(!error || !error.parsed) && !isNarrowWidth && (
             <View
               style={{ ...styles.tableContainer, height: 300, flex: 'unset' }}
             >
@@ -1119,6 +1181,16 @@ export function ImportTransactionsModal({
             </CheckboxToggle>
           )}
 
+          {isBankStatementFormat(filetype) && (
+            <CheckboxToggle
+              id="form_flip_bank_statement"
+              checked={flipAmount}
+              onChange={setFlipAmount}
+            >
+              <Trans>Flip amount</Trans>
+            </CheckboxToggle>
+          )}
+
           {filetype === 'qif' && (
             <CheckboxToggle
               id="form_qif_swap_payee_memo"
@@ -1139,7 +1211,7 @@ export function ImportTransactionsModal({
             </CheckboxToggle>
           )}
 
-          {(isOfxFile(filetype) || isCamtFile(filetype)) && (
+          {(isPreParsedFile(filetype) || isCamtFile(filetype)) && (
             <CheckboxToggle
               id="form_dont_reconcile"
               checked={reconcile}
@@ -1149,7 +1221,7 @@ export function ImportTransactionsModal({
             </CheckboxToggle>
           )}
 
-          {(isOfxFile(filetype) || isCamtFile(filetype)) && reconcile && (
+          {(isPreParsedFile(filetype) || isCamtFile(filetype)) && reconcile && (
             <CheckboxToggle
               id="form_reimport_deleted"
               checked={reimportDeleted}
@@ -1363,7 +1435,13 @@ export function ImportTransactionsModal({
             </View>
           )}
 
-          <View style={{ flexDirection: 'row', marginTop: 5 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              marginTop: 5,
+              ...(isNarrowWidth && mobileSubmitStyle),
+            }}
+          >
             {/*Submit Button */}
             <View
               style={{
@@ -1371,6 +1449,7 @@ export function ImportTransactionsModal({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: '1em',
+                ...(isNarrowWidth && { flex: 1 }),
               }}
             >
               {(() => {
@@ -1387,6 +1466,11 @@ export function ImportTransactionsModal({
                     autoFocus
                     isDisabled={count === 0}
                     isLoading={loadingState === 'importing'}
+                    style={
+                      isNarrowWidth
+                        ? { flex: 1, height: styles.mobileMinHeight }
+                        : undefined
+                    }
                     onPress={() => {
                       void onImport(() => state.close());
                     }}
@@ -1450,6 +1534,20 @@ function getSwapOption(
 function isOfxFile(fileType: string) {
   return fileType === 'ofx' || fileType === 'qfx';
 }
+
+// Files whose transactions arrive with a parsed date and a signed amount
+function isPreParsedFile(fileType: string) {
+  return isOfxFile(fileType) || isBankStatementFormat(fileType);
+}
+
+// Keeps the import button in reach below the scrolling content
+const mobileSubmitStyle = {
+  position: 'sticky',
+  bottom: 0,
+  paddingTop: 10,
+  paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+  backgroundColor: theme.modalBackground,
+} as const;
 
 function isCamtFile(fileType: string) {
   return fileType === 'xml';

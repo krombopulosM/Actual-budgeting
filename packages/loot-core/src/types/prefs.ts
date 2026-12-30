@@ -10,7 +10,12 @@ export type FeatureFlag =
   | 'budgetAnalysisReport'
   | 'sankeyReport'
   | 'mobileCalculator'
-  | 'monteCarloReport';
+  | 'monteCarloReport'
+  | 'bankStatementImport'
+  | 'mobileImport'
+  | 'mobileTabBar'
+  | 'quickAddTransaction'
+  | 'transactionSwipeActions';
 
 /**
  * Cross-device preferences. These sync across devices when they are changed.

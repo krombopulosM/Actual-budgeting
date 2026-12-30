@@ -28,6 +28,7 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { loadPrefs, saveSyncedPrefs } from '#prefs/prefsSlice';
 import { useDispatch, useSelector } from '#redux';
 
+import { AdditionalFeatures } from './AdditionalFeatures';
 import { ApiKeys } from './ApiKeys';
 import { AuthSettings } from './AuthSettings';
 import { Backups } from './Backups';
@@ -327,6 +328,7 @@ export function ExperimentalSettings() {
 
   return (
     <SettingsSections title={t('Experimental')}>
+      <AdditionalFeatures />
       <ExperimentalFeatures />
     </SettingsSections>
   );

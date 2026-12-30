@@ -1,3 +1,4 @@
+import * as fs from '#platform/server/fs';
 import { createApp } from '#server/app';
 import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
@@ -26,6 +27,7 @@ export type TransactionHandlers = {
   'transaction-delete': typeof deleteTransaction;
   'transaction-move': typeof moveTransaction;
   'transactions-parse-file': typeof parseTransactionsFile;
+  'transactions-read-file': typeof readTransactionsFile;
   'transactions-export': typeof exportTransactions;
   'transactions-export-query': typeof exportTransactionsQuery;
   'transactions-merge': typeof mergeTransactions;
@@ -106,6 +108,10 @@ async function parseTransactionsFile({
   return parseFile(filepath, options);
 }
 
+async function readTransactionsFile({ filepath }: { filepath: string }) {
+  return fs.readFile(filepath, 'binary');
+}
+
 async function exportTransactions({
   transactions,
   accounts,
@@ -163,6 +169,7 @@ app.method('transaction-update', mutator(updateTransaction));
 app.method('transaction-delete', mutator(deleteTransaction));
 app.method('transaction-move', mutator(undoable(moveTransaction)));
 app.method('transactions-parse-file', mutator(parseTransactionsFile));
+app.method('transactions-read-file', readTransactionsFile);
 app.method('transactions-export', mutator(exportTransactions));
 app.method('transactions-export-query', mutator(exportTransactionsQuery));
 app.method('get-earliest-transaction', getEarliestTransaction);

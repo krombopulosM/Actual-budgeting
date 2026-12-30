@@ -5,9 +5,12 @@ import * as fs from '#platform/server/fs';
 import { logger } from '#platform/server/log';
 import { looselyParseAmount } from '#shared/util';
 
+import type { BankStatementFormat } from './bank-statement';
+import { isBarclaysCsv, parseBarclaysCsv } from './barclays';
 import { ofx2json } from './ofx2json';
 import { qif2json } from './qif2json';
 import { xmlCAMT2json } from './xmlcamt2json';
+import { isYonderStatement, parseYonderStatement } from './yonder';
 
 /**
  * Parse OFX amount strings to numbers.
@@ -93,6 +96,9 @@ type ParseError = { message: string; internal: string };
 export type ParseFileResult = {
   errors: ParseError[];
   transactions?: Transaction[];
+  // Set when the file was recognised as a bank statement and converted
+  // straight into transactions.
+  format?: BankStatementFormat;
 };
 
 export type ParseFileOptions = {
@@ -104,6 +110,11 @@ export type ParseFileOptions = {
   skipEndLines?: number;
   importNotes?: boolean;
   encoding?: string;
+  // Convert recognised bank statements (e.g. a Barclays CSV export) instead
+  // of parsing them as a generic file.
+  detectBankStatement?: boolean;
+  // The text of a PDF statement, extracted by the client.
+  pdfText?: string;
 };
 
 export async function parseFile(
@@ -127,6 +138,11 @@ export async function parseFile(
         return parseOFX(filepath, options);
       case '.xml':
         return parseCAMT(filepath, options);
+      case '.pdf':
+        if (options.detectBankStatement) {
+          return parsePDF(options);
+        }
+        break;
       default:
     }
   }
@@ -154,6 +170,11 @@ async function parseCSV(
       internal: err.message,
     });
     return { errors, transactions: [] };
+  }
+
+  if (options.detectBankStatement && isBarclaysCsv(contents)) {
+    const { transactions } = parseBarclaysCsv(contents);
+    return { errors, transactions, format: 'barclays' };
   }
 
   const skipStart = Math.max(0, options.skipStartLines || 0);
@@ -329,4 +350,21 @@ async function parseCAMT(
       };
     }),
   };
+}
+
+async function parsePDF(options: ParseFileOptions): Promise<ParseFileResult> {
+  const errors = Array<ParseError>();
+  const text = options.pdfText;
+
+  if (!text || !isYonderStatement(text)) {
+    errors.push({
+      message:
+        'Unsupported PDF: only Yonder credit card statements can be imported',
+      internal: '',
+    });
+    return { errors, transactions: [] };
+  }
+
+  const { transactions } = parseYonderStatement(text);
+  return { errors, transactions, format: 'yonder' };
 }

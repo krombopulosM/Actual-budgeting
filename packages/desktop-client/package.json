@@ -202,6 +202,7 @@
     "jsdom": "^30.1.2",
     "lru-cache": "^11.5.3",
     "mdast-util-newline-to-break": "^2.0.0",
+    "pdfjs-dist": "^6.5.438",
     "plugins-service": "workspace:*",
     "re-resizable": "^6.11.2",
     "react": "19.3.0",

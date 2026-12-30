@@ -7,9 +7,12 @@ import { MobileSheetSection } from '#components/mobile/MobileSheetSection';
 import { validateAccountName } from '#components/util/accountValidation';
 import { useAccount } from '#hooks/useAccount';
 import { useAccounts } from '#hooks/useAccounts';
+import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useNotes } from '#hooks/useNotes';
 import { useSyncedPref } from '#hooks/useSyncedPref';
+import { replaceModal } from '#modals/modalsSlice';
 import type { Modal as ModalType } from '#modals/modalsSlice';
+import { useDispatch } from '#redux';
 
 type AccountMenuModalProps = Extract<
   ModalType,
@@ -29,6 +32,8 @@ export function AccountMenuModal({
   const account = useAccount(accountId);
   const { data: accounts = [] } = useAccounts();
   const notes = useNotes(`account-${accountId}`);
+  const dispatch = useDispatch();
+  const isMobileImportEnabled = useFeatureFlag('mobileImport');
   const [showBalances, setShowBalances] = useSyncedPref(
     `show-balances-${accountId}`,
   );
@@ -46,6 +51,33 @@ export function AccountMenuModal({
       return error;
     }
     onSave?.({ ...account, name: newName });
+  };
+
+  const onImport = async () => {
+    const res = await window.Actual.openFileDialog({
+      filters: [
+        {
+          name: t('Financial files'),
+          extensions: ['csv', 'ofx', 'qfx', 'qif', 'pdf'],
+        },
+      ],
+    });
+
+    if (res?.[0]) {
+      dispatch(
+        replaceModal({
+          modal: {
+            name: 'import-transactions',
+            options: {
+              accountId,
+              filename: res[0],
+              // The mobile transaction list refreshes itself after an import
+              onImported: () => undefined,
+            },
+          },
+        }),
+      );
+    }
   };
 
   return (
@@ -71,6 +103,12 @@ export function AccountMenuModal({
               <MobileSheetRow
                 label={t('Reconcile')}
                 onPress={() => onReconcile()}
+              />
+            )}
+            {isMobileImportEnabled && !account.closed && (
+              <MobileSheetRow
+                label={t('Import transactions')}
+                onPress={() => void onImport()}
               />
             )}
             <MobileSheetRow
