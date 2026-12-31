@@ -68,13 +68,20 @@ export function textItemsToLines(items: PdfTextItem[]): string[] {
   });
 }
 
+/** Whether reading a PDF failed because it needs a password. */
+export function isPdfPasswordError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'PasswordException';
+}
+
 /**
  * Extracts the text of an uploaded PDF file, entirely on this device.
  */
 export async function extractPdfText(filepath: string): Promise<string> {
   const [pdfjs, { default: workerSrc }, data] = await Promise.all([
-    import('pdfjs-dist'),
-    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    // The legacy build runs on older browsers (older iOS Safari especially),
+    // where the default build fails to start
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
     send('transactions-read-file', { filepath }),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;

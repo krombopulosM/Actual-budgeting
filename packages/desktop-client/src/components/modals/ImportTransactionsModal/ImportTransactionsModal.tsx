@@ -48,7 +48,7 @@ import { FieldMappings } from './FieldMappings';
 import { InOutOption } from './InOutOption';
 import { MobileTransactionList } from './MobileTransactionList';
 import { MultiplierOption } from './MultiplierOption';
-import { extractPdfText } from './pdfText';
+import { extractPdfText, isPdfPasswordError } from './pdfText';
 import { Transaction } from './Transaction';
 import type { DateFormat, FieldMapping, ImportTransaction } from './utils';
 import {
@@ -403,11 +403,20 @@ export function ImportTransactionsModal({
       if (detectBankStatement && fileExtension === 'pdf') {
         try {
           pdfText = await extractPdfText(filename);
-        } catch {
+        } catch (error) {
           setFileType(fileExtension);
           setError({
             parsed: true,
-            message: t('Unable to read the PDF file'),
+            message: isPdfPasswordError(error)
+              ? t(
+                  'This PDF is password-protected. Save a copy without the password and import that.',
+                )
+              : t('Unable to read the PDF file ({{reason}})', {
+                  reason:
+                    error instanceof Error
+                      ? `${error.name}: ${error.message}`
+                      : String(error),
+                }),
           });
           setLoadingState(null);
           return;
