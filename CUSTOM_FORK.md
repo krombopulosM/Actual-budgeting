@@ -268,6 +268,7 @@ With every flag switched off, these screens behave as in stock Actual.
 | `desktop-client/src/components/payees/PayeeTableRow.tsx` | "Always flag as…" context-menu item |
 | `desktop-client/src/components/mobile/payees/MobilePayeeEditPage.tsx` | "Always flag this store as…" row |
 | `desktop-client/src/components/sidebar/PrimaryButtons.tsx` | _Insights_ sidebar entry |
+| `desktop-client/src/components/sidebar/redesign/PrimaryNav.tsx` | _Insights_ entry in the redesigned sidebar |
 | `desktop-client/src/components/schedules/ScheduleEditModal.tsx` | Optional `frequency` for a schedule made from a transaction (default unchanged: monthly) |
 | `loot-core/src/server/main.ts`, `loot-core/src/types/handlers.ts` | Register the group-targets handlers |
 

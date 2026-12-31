@@ -1,8 +1,12 @@
+import { useTranslation } from 'react-i18next';
+
+import { SvgChartPie } from '@actual-app/components/icons/v1';
 import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
 import { getSidebarMenuItemPath } from '#components/sidebar/sidebarMenu';
 import { useSidebarMenuItemDetails } from '#components/sidebar/useSidebarMenuItemDetails';
+import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useSidebarMenu } from '#hooks/useSidebarMenu';
 
 import { NavRow } from './NavRow';
@@ -10,6 +14,8 @@ import { NavRow } from './NavRow';
 export function PrimaryNav() {
   const { sidebarItems } = useSidebarMenu();
   const itemDetails = useSidebarMenuItemDetails();
+  const { t } = useTranslation();
+  const isInsightsEnabled = useFeatureFlag('insightsDashboard');
 
   return (
     <View
@@ -27,6 +33,9 @@ export function PrimaryNav() {
           to={getSidebarMenuItemPath(item.id, true)}
         />
       ))}
+      {isInsightsEnabled && (
+        <NavRow title={t('Insights')} Icon={SvgChartPie} to="/insights" />
+      )}
     </View>
   );
 }

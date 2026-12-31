@@ -674,7 +674,7 @@ export function FinancesApp() {
                     element={<MobileTabBarNavTabs />}
                   />
                   <Route path="/payees" element={<MobileTabBarNavTabs />} />
-                  <Route path="/insights" element={<MobileTabBarNavTabs />} />
+                  <Route path="/insights" element={<MobileNavTabs />} />
                   <Route path="/stores" element={<MobileTabBarNavTabs />} />
                   <Route path="*" element={null} />
                 </Routes>

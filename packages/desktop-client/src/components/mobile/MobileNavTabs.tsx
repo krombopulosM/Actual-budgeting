@@ -219,12 +219,21 @@ export function MobileNavTabs() {
       style: navTabStyle,
       Icon: SvgPiggyBank,
     },
-    {
-      name: t('Reports'),
-      path: '/reports',
-      style: navTabStyle,
-      Icon: SvgReports,
-    },
+    // With the insights dashboard on, it takes this slot; the dashboard
+    // links on to the reports
+    isInsightsEnabled
+      ? {
+          name: t('Insights'),
+          path: '/insights',
+          style: navTabStyle,
+          Icon: SvgReports,
+        }
+      : {
+          name: t('Reports'),
+          path: '/reports',
+          style: navTabStyle,
+          Icon: SvgReports,
+        },
     {
       name: t('Schedules'),
       path: '/schedules',
